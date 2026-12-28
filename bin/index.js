@@ -2,9 +2,9 @@ const _ = require('lodash');
 const Mqtt = require('./lib/Mqtt');
 const fs = require('fs');
 const directories = require('./lib/directories');
-const axios = require('axios');
 const { readJson, writeJson } = require('./lib/fileHandler');
 const Logger = require('./lib/Logger');
+const miniserverApi = require('./lib/miniserver');
 
 const configFile = `${directories.config}/messageCenter.json`;
 const globalConfigFile = `${directories.homedir}/config/system/general.json`;
@@ -29,7 +29,6 @@ console.log(`Current LogLevel: ${logLevelList[logLevel]}`);
 
 const getMiniserver = () => _.head(_.values(_.get(globalConfig, 'Miniserver', {})));
 
-const MINISERVER_TIMEOUT = 10000;
 const MAX_RETRY_WAIT = 300;
 let miniserver = getMiniserver();
 const logger = new Logger(logLevel);
@@ -77,14 +76,7 @@ const reloadGlobalConfig = async () => {
 
 // Throws if the Miniserver does not answer: "no answer" must not be mistaken for "no message".
 const fetchStatus = async (messageId) => {
-  const response = await axios.get(`http://${miniserver.Ipaddress}/jdev/sps/io/${messageId}/getEntries/2`, {
-    timeout: MINISERVER_TIMEOUT,
-    withCredentials: true,
-    auth: {
-      username: miniserver.Admin_raw,
-      password: miniserver.Pass_raw
-    }
-  });
+  const response = await miniserverApi.get(miniserver, `/jdev/sps/io/${messageId}/getEntries/2`);
 
   const value = _.get(response, 'data.LL.value');
   if (!value) {
@@ -95,14 +87,7 @@ const fetchStatus = async (messageId) => {
 };
 
 const getMessageId = async () => {
-  const response = await axios.get(`http://${miniserver.Ipaddress}/data/LoxAPP3.json`, {
-    timeout: MINISERVER_TIMEOUT,
-    withCredentials: true,
-    auth: {
-      username: miniserver.Admin_raw,
-      password: miniserver.Pass_raw
-    }
-  });
+  const response = await miniserverApi.get(miniserver, '/data/LoxAPP3.json');
 
   const messageCenterId = _.first(_.keys(response.data.messageCenter));
   if (_.isNil(messageCenterId)) {
