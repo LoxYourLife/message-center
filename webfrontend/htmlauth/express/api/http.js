@@ -1,6 +1,6 @@
 const directories = require('../utils/directories')();
 const fileHandler = require('../utils/fileHandler');
-const axios = require('axios');
+const miniserverApi = require('../utils/miniserver');
 const configFile = `${directories.config}/messageCenter.json`;
 const globalConfigFile = `${directories.homedir}/config/system/general.json`;
 const subscriptionFile = `${directories.config}/mqtt_subscriptions.cfg`;
@@ -90,20 +90,13 @@ const serviceInfo = (_) => async (req, res) => {
 };
 
 const getMessageCenterId = async (_, miniserver) => {
-  const response = await axios.get(`http://${miniserver.Ipaddress}/data/LoxAPP3.json`, {
-    timeout: 900,
-    withCredentials: true,
-    auth: {
-      username: miniserver.Admin_raw,
-      password: miniserver.Pass_raw
-    }
-  });
+  const response = await miniserverApi.get(miniserver, '/data/LoxAPP3.json');
 
   const messageCenterId = _.first(_.keys(response.data.messageCenter));
   return messageCenterId;
 };
 
-const sendToMiniserver = async ({ _, loxberry, logger, req, res, getUrl }) => {
+const sendToMiniserver = async ({ _, loxberry, logger, req, res, getPath }) => {
   try {
     const messageId = _.get(req, 'params.messageId');
     let messageCenterId = _.get(config, 'messageCenterId');
@@ -125,14 +118,7 @@ const sendToMiniserver = async ({ _, loxberry, logger, req, res, getUrl }) => {
       messageCenterId = await getMessageCenterId(_, miniserver);
     }
 
-    const response = await axios.get(getUrl(miniserver, messageCenterId, messageId), {
-      timeout: 900,
-      withCredentials: true,
-      auth: {
-        username: miniserver.Admin_raw,
-        password: miniserver.Pass_raw
-      }
-    });
+    const response = await miniserverApi.get(miniserver, getPath(messageCenterId, messageId));
     logger.info('Miniserver Response:');
     logger.info(JSON.stringify(response.data));
     res.status(parseInt(_.get(response, 'data.LL.Code', 500))).send(response.data);
@@ -144,16 +130,14 @@ const sendToMiniserver = async ({ _, loxberry, logger, req, res, getUrl }) => {
 };
 
 const markAsRead = (_, loxberry, logger) => async (req, res) => {
-  const getUrl = (miniserver, messageCenterId, messageId) =>
-    `http://${miniserver.Ipaddress}/jdev/sps/io/${messageCenterId}/readEntry/${messageId}`;
+  const getPath = (messageCenterId, messageId) => `/jdev/sps/io/${messageCenterId}/readEntry/${messageId}`;
 
-  return sendToMiniserver({ _, loxberry, logger, req, res, getUrl });
+  return sendToMiniserver({ _, loxberry, logger, req, res, getPath });
 };
 const markAsConfirmed = (_, loxberry, logger) => (req, res) => {
-  const getUrl = (miniserver, messageCenterId, messageId) =>
-    `http://${miniserver.Ipaddress}/jdev/sps/io/${messageCenterId}/action/${messageId}/1005`;
+  const getPath = (messageCenterId, messageId) => `/jdev/sps/io/${messageCenterId}/action/${messageId}/1005`;
 
-  return sendToMiniserver({ _, loxberry, logger, req, res, getUrl });
+  return sendToMiniserver({ _, loxberry, logger, req, res, getPath });
 };
 
 module.exports = {
