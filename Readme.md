@@ -1,3 +1,7 @@
+# Deprecated
+
+this plugin is no longer maintained and therefore deprecated.
+
 # Loxberry Message Center Plugin
 
 For documentation check the [Wiki]
